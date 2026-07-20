@@ -74,7 +74,8 @@ def test_inventory():
     df = pd.DataFrame({
         "Product vendor": ["Jungmaven", "Jungmaven", "Hanky Panky", "Drop Me"],
         "Product type": ["Hemp", "Hemp", "Lingerie", "X"],
-        "Product variant title": ["Tee S", "Tee M", "Brief", "Y"],
+        "Product title": ["Hemp Tee", "Hemp Tee", "Signature Brief", "Dropped"],
+        "Product variant title": ["S", "M", "One Size", "Y"],
         "Product variant SKU": ["JM1", "JM2", "HP1", "D1"],
         "Ending inventory units (at location)": [3, 2, 5, 0],          # last row dropped (units 0)
         "Ending inventory retail value (at location)": [30.0, 20.0, 50.0, 99.0],
@@ -85,8 +86,14 @@ def test_inventory():
     assert abs(inv.loc["jungmaven", "Total Retail Value"] - 50.0) < 1e-9, inv
     assert int(inv.loc["jungmaven", "Units"]) == 5
     assert "drop me" not in inv.index  # units==0 filtered out
-    # one granular tab per designer present
+    # one granular tab per designer present, with the split title/size columns
     assert "jungmaven" in rep.tabs and "hanky panky" in rep.tabs
+    assert list(rep.tabs["jungmaven"].columns) == [
+        "Product Type", "Product Title", "Size", "Units", "Total Retail Value"
+    ]
+    jm = rep.tabs["jungmaven"]
+    assert set(jm["Product Title"]) == {"Hemp Tee"}
+    assert set(jm["Size"]) == {"S", "M"}
     # sectioned: jungmaven expands into its Hemp child summing back to 50.0, and
     # every parent equals the sum of its children on both sectioned tabs.
     assert "    Hemp" in list(rep.tabs["inventory"]["Designers"])

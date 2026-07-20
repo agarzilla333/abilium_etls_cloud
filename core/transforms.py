@@ -244,6 +244,13 @@ def inventory_by_location(df: pd.DataFrame, *, dedupe: bool = False) -> Report:
     if dedupe:
         df = _dedupe_inventory(df)
 
+    # Product title is a display-only column on the per-designer tabs (the variant
+    # title carries the size). Keep it out of the dropna above so a missing title
+    # never drops a row; just normalize to a string so it never breaks the groupby.
+    if PRODUCT_TITLE not in df.columns:
+        df[PRODUCT_TITLE] = ""
+    df[PRODUCT_TITLE] = df[PRODUCT_TITLE].fillna("").astype(str)
+
     # Same collapsible sections as the sales report: each top-level row breaks
     # down a level deeper, and the children sum back to it. Units sums the
     # ending-unit counts; value is retail value.
@@ -256,7 +263,9 @@ def inventory_by_location(df: pd.DataFrame, *, dedupe: bool = False) -> Report:
         INV_RETAIL, "Total Retail Value", units_col=INV_UNITS,
     )
     granular_df = _inv_group(
-        df, [PRODUCT_VENDOR, PRODUCT_TYPE, VARIANT_TITLE], ["Product Vendor", "Product Type", "Product Title"]
+        df,
+        [PRODUCT_VENDOR, PRODUCT_TYPE, PRODUCT_TITLE, VARIANT_TITLE],
+        ["Product Vendor", "Product Type", "Product Title", "Size"],
     )
 
     report = Report(kind="inventory")
@@ -271,7 +280,7 @@ def inventory_by_location(df: pd.DataFrame, *, dedupe: bool = False) -> Report:
     # (after the inventory + by product tabs).
     for designer in sorted(df[PRODUCT_VENDOR].unique(), key=lambda s: str(s).lower()):
         sub = granular_df[granular_df["Product Vendor"] == designer][
-            ["Product Type", "Product Title", "Units", "Total Retail Value"]
+            ["Product Type", "Product Title", "Size", "Units", "Total Retail Value"]
         ].reset_index(drop=True)
         report.tabs[str(designer)] = sub  # sheets_writer sanitizes/uniquifies tab names
 
