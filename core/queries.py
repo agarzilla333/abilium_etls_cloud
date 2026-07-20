@@ -66,6 +66,7 @@ REPORTS = {
         group_by=[
             "product_variant_sku",
             "product_variant_title",
+            "product_title",
             "product_type",
             "product_vendor",
         ],
