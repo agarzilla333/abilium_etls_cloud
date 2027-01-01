@@ -10,9 +10,12 @@ from __future__ import annotations
 import functools
 import json
 import os
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
+
+from . import tokens
 
 # Load a local .env if present (no-op in Cloud Run, where env comes from the
 # platform). Optional so prod doesn't depend on python-dotenv being installed.
@@ -91,10 +94,15 @@ def get_client_by_domain(domain: str) -> Client:
     raise KeyError(f"no client configured for shop domain {domain!r}")
 
 
-def get_token(client: Client) -> str:
-    """Resolve the runtime Shopify token (a permanent OAuth offline token).
+# Serialises refreshes in this process: each refresh replaces the refresh token.
+_refresh_lock = threading.Lock()
 
-    Env override first (``SHOPIFY_TOKEN_<KEY>``), else Secret Manager.
+
+def get_token(client: Client) -> str:
+    """Resolve the runtime Shopify access token, refreshing it if it has expired.
+
+    Env override first (``SHOPIFY_TOKEN_<KEY>``), else Secret Manager. Permanent
+    tokens are returned as stored; see ``core/tokens.py`` for the two formats.
     """
     env_key = f"SHOPIFY_TOKEN_{client.key.upper()}"
     if os.environ.get(env_key):
@@ -107,6 +115,33 @@ def get_token(client: Client) -> str:
             "or GCP_PROJECT to read from Secret Manager"
         )
 
+    bundle = tokens.decode(_read_token_secret(project, client))
+    if not tokens.needs_refresh(bundle):
+        return bundle["access_token"]
+
+    with _refresh_lock:
+        # Another request may have refreshed while this one waited.
+        bundle = tokens.decode(_read_token_secret(project, client))
+        if not tokens.needs_refresh(bundle):
+            return bundle["access_token"]
+        try:
+            grant = tokens.refresh(
+                client.domain,
+                get_oauth_client_id(client),
+                get_oauth_client_secret(client),
+                bundle["refresh_token"],
+            )
+        except tokens.TokenRefreshError:
+            # Another instance may have won the race; use its token if so.
+            latest = tokens.decode(_read_token_secret(project, client))
+            if not tokens.needs_refresh(latest):
+                return latest["access_token"]
+            raise
+        store_token(client, tokens.encode(grant))
+        return grant["access_token"]
+
+
+def _read_token_secret(project: str, client: Client) -> str:
     # Imported lazily so local/transform-only work doesn't require the GCP libs.
     from google.cloud import secretmanager
 
@@ -140,7 +175,7 @@ def get_oauth_client_secret(client: Client) -> str:
 
 
 def store_token(client: Client, token: str) -> bool:
-    """Persist a captured offline token to Secret Manager. Returns True if stored,
+    """Persist an offline token (``tokens.encode`` format) to Secret Manager. Returns True if stored,
     False if no GCP project is configured (caller should surface it for manual save)."""
     project = _project()
     if not project:
