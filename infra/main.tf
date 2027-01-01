@@ -5,6 +5,7 @@ locals {
     enlightened_baby = "shopify-token-enlightened-baby"
     kindred_spirits  = "shopify-token-kindred-spirits"
     kick_pleat       = "shopify-token-kick-pleat"
+    prefontaine      = "shopify-token-prefontaine"
   }
 
   # Secret Manager secret id holding each app's OAuth Client Secret.
