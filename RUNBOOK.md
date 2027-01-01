@@ -37,7 +37,7 @@ Approve the Shopify consent → callback stores the offline token. Verify:
 gcloud secrets versions list shopify-token-<client> --project abilium-etls
 ```
 Offline tokens don't expire. Re-running `/oauth/install` adds a new version (rotation).
-`<key>` is the clients.json key (`enlightened_baby`, `kindred_spirits`, `kick_pleat`);
+`<key>` is the clients.json key (`enlightened_baby`, `kindred_spirits`, `kick_pleat`, `prefontaine`);
 the secret name uses hyphens (`shopify-token-enlightened-baby`).
 
 ## Run a report

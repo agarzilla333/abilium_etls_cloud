@@ -20,6 +20,13 @@
       "api_version": "2026-04",
       "token_secret": "shopify-token-kick-pleat",
       "locations": ["Kick Pleat Austin", "Kick Pleat Dallas", "Kick Pleat Houston"]
+    },
+    "prefontaine": {
+      "name": "Prefontaine",
+      "domain": "prefontaine-shop.myshopify.com",
+      "api_version": "2026-04",
+      "token_secret": "shopify-token-prefontaine",
+      "locations": ["914 Lake Air Drive", "Third Party"]
     }
   }
 }

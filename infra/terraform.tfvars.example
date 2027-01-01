@@ -16,6 +16,7 @@ shopify_client_ids = {
   enlightened_baby = "9ec43739dfaf4d17d4f897ec727c344a"
   kindred_spirits  = "f86a4a2880f8d63770b3979631b527cb"
   kick_pleat       = "d394f979c29a5cc6fad89e2a8440e5e5"
+  prefontaine      = "64429aafbeca1fdbdf9e7f98f701a71e"
 }
 
 # Generate a random value, e.g.  openssl rand -hex 24

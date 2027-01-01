@@ -14,7 +14,7 @@ Day-2 operations: [RUNBOOK.md](RUNBOOK.md).
 | Service URL | `https://abilium-etl-zbhofw3ooa-uc.a.run.app` |
 | Runtime SA | `abilium-etl-run@abilium-etls.iam.gserviceaccount.com` |
 | Image repo | `us-central1-docker.pkg.dev/abilium-etls/abilium/app:<tag>` |
-| Clients | Enlightened Baby, Kindred Spirits, Kick Pleat |
+| Clients | Enlightened Baby, Kindred Spirits, Kick Pleat, Prefontaine |
 
 Status: **deployed and live.** Remaining go-live gate is each store owner installing
 their Shopify app; then capture the token (`/oauth/install?client=<key>`). The live
@@ -33,7 +33,7 @@ core/
   oauth.py              cross-org OAuth offline-token capture
   runner.py             one report end-to-end
   notify.py             monthly summary email (Gmail SMTP)
-config/clients.json     client registry (EB, KS, KP)
+config/clients.json     client registry (EB, KS, KP, PF)
 infra/                  Terraform (Cloud Run, secrets, scheduler, IAM) + Makefile
 Dockerfile
 ```
