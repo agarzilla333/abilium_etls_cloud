@@ -5,7 +5,7 @@ Validates the ported sales + inventory logic against a tiny hand-checkable frame
 """
 import pandas as pd
 
-from core import queries
+from core import config, oauth, queries, tokens
 from core.transforms import inventory_by_location, sales_by_location
 
 
@@ -102,7 +102,56 @@ def test_inventory():
     print("inventory: OK")
 
 
+def test_tokens():
+    from unittest import mock
+
+    client = config.get_client("prefontaine")
+    now = 1_000_000
+    grant = {"access_token": "a1", "refresh_token": "r1", "expires_in": 3600}
+
+    # Permanent tokens stay a raw string and never refresh.
+    assert tokens.encode({"access_token": "perm"}) == "perm"
+    assert not tokens.needs_refresh(tokens.decode("perm\n"))
+    assert tokens.decode("perm\n")["access_token"] == "perm"
+
+    bundle = tokens.decode(tokens.encode(grant, now=now))
+    assert not tokens.needs_refresh(bundle, now=now + 60)
+    assert tokens.needs_refresh(bundle, now=now + 3590)
+
+    # The code exchange must ask for an expiring token.
+    with mock.patch.object(oauth, "get_oauth_client_id", return_value="id"), \
+         mock.patch.object(oauth, "get_oauth_client_secret", return_value="s"), \
+         mock.patch.object(oauth.requests, "post") as post:
+        post.return_value.json.return_value = grant
+        assert tokens.decode(oauth.exchange_code(client, "c"))["refresh_token"] == "r1"
+        assert post.call_args.kwargs["data"]["expiring"] == "1"
+
+    def resolve(secret_reads, refresh):
+        with mock.patch.dict("os.environ", {"GCP_PROJECT": "p"}), \
+             mock.patch.object(config, "_read_token_secret", side_effect=secret_reads), \
+             mock.patch.object(config, "get_oauth_client_id", return_value="id"), \
+             mock.patch.object(config, "get_oauth_client_secret", return_value="s"), \
+             mock.patch.object(config, "store_token") as store, \
+             mock.patch.object(tokens, "refresh", side_effect=refresh) as ref:
+            return config.get_token(client), store, ref
+
+    expired, fresh = tokens.encode(grant, now=0), tokens.encode({**grant, "access_token": "a2"})
+    assert resolve(["perm"], [])[0] == "perm"
+    assert resolve([fresh], [])[0] == "a2"
+
+    # Expired: refresh once, and persist the rotated refresh token.
+    token, store, ref = resolve([expired, expired], [{"access_token": "a3", "refresh_token": "r3", "expires_in": 3600}])
+    assert token == "a3" and ref.call_args.args[-1] == "r1"
+    assert tokens.decode(store.call_args.args[1])["refresh_token"] == "r3"
+
+    # Lost a race with another instance: use the token it stored.
+    token, store, _ = resolve([expired, expired, fresh], tokens.TokenRefreshError("invalid_grant"))
+    assert token == "a2" and not store.called
+    print("tokens: OK")
+
+
 if __name__ == "__main__":
+    test_tokens()
     test_queries()
     test_sales()
     test_inventory()

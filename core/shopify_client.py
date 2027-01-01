@@ -75,7 +75,9 @@ def run_shopifyql(
     resp = http.post(
         url, json={"query": _GRAPHQL, "variables": {"query": query}}, headers=headers, timeout=timeout
     )
-    resp.raise_for_status()
+    if not resp.ok:
+        # Shopify explains 403s (token type, IP allowlist, scope) in the body.
+        raise ShopifyQLError(f"{client.domain}: HTTP {resp.status_code}: {resp.text[:500]}")
     payload = resp.json()
 
     if payload.get("errors"):

@@ -31,7 +31,7 @@ from google.auth.transport import requests as ga_requests
 from google.oauth2 import id_token as google_id_token
 from pydantic import BaseModel
 
-from core import notify, oauth, queries
+from core import notify, oauth, queries, tokens
 from core.config import (
     get_client,
     get_client_by_domain,
@@ -221,8 +221,8 @@ def oauth_callback(request: Request):
     return (
         f"<h3>✅ Token captured for {c.name}.</h3>"
         "<p>No GCP project configured, so paste this into your .env as "
-        f"<code>SHOPIFY_TOKEN_{c.key.upper()}</code>:</p>"
-        f"<pre>{token}</pre>"
+        f"<code>SHOPIFY_TOKEN_{c.key.upper()}</code> (it may expire after an hour):</p>"
+        f"<pre>{tokens.decode(token)['access_token']}</pre>"
     )
 
 

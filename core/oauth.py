@@ -1,9 +1,11 @@
-"""One-time OAuth capture of a permanent offline Admin API token per client store.
+"""One-time OAuth capture of an offline Admin API token per client store.
 
 Cross-org setup: the app lives in the agency org; each client store is a separate
 org reached via the app's *custom distribution* link. ``client_credentials`` won't
-work across orgs, so we use the authorization-code grant, which yields a permanent
-OFFLINE token (no 24h expiry). That token is what the runtime uses thereafter.
+work across orgs, so we use the authorization-code grant with ``expiring=1``, which
+yields a ~1h OFFLINE token plus a refresh token. ``config.get_token`` refreshes it
+at runtime (see ``core/tokens.py``). Shopify rejects permanent tokens (HTTP 403)
+for custom apps created on or after 2026-12-01.
 
 Flow:
   /oauth/install?client=<key>  -> 302 to Shopify's authorize screen
@@ -18,6 +20,7 @@ from urllib.parse import urlencode
 
 import requests
 
+from . import tokens
 from .config import (
     SCOPES,
     Client,
@@ -54,18 +57,19 @@ def verify_hmac(query: dict, client: Client) -> bool:
 
 
 def exchange_code(client: Client, code: str) -> str:
-    """Exchange an authorization code for a permanent offline access token."""
+    """Exchange an authorization code for an expiring offline token.
+
+    Returns the string to store in the client's token secret.
+    """
     resp = requests.post(
         f"https://{client.domain}/admin/oauth/access_token",
-        json={
+        data={
             "client_id": get_oauth_client_id(client),
             "client_secret": get_oauth_client_secret(client),
             "code": code,
+            "expiring": "1",
         },
         timeout=30,
     )
     resp.raise_for_status()
-    token = resp.json().get("access_token")
-    if not token:
-        raise RuntimeError(f"no access_token in exchange response: {resp.text}")
-    return token
+    return tokens.encode(resp.json())
